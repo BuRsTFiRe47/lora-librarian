@@ -442,6 +442,8 @@ class MainWindow(QMainWindow):
         sw.setContentsMargins(10, 2, 0, 2)
         sw.addWidget(self._switch(t("switch_fill_trigger", self.lang), e.rn_chk_trigger))
         sw.addWidget(self._switch(t("switch_use_samples", self.lang), e.rn_chk_samples))
+        sw.addWidget(self._switch(t("switch_add_version", self.lang), e.rn_chk_versiyon))
+        sw.addWidget(self._switch(t("switch_example_prompt", self.lang), e.rn_chk_ornek))
         lay.addLayout(sw)
 
         self._conflict_row(lay, e.rn_cakisma_mod)

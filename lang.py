@@ -81,6 +81,11 @@ TRANSLATIONS = {
     "rename_mode_meaningless": {"tr": "Sadece Anlamsız İsimler", "en": "Meaningless Names Only", "ja": "意味のない名前のみ", "zh": "仅无意义的文件名"},
     "rename_mode_all": {"tr": "Civitai Adından Farklı Olan Tümü", "en": "All That Differ From Civitai Title", "ja": "Civitaiのタイトルと異なるすべて", "zh": "所有与 Civitai 标题不同的文件"},
     "switch_fill_trigger": {"tr": "Eksik Trigger Word'leri Doldur (Civitai/örnek görsellerden)", "en": "Fill Missing Trigger Words (from Civitai / sample images)", "ja": "不足しているトリガーワードを補完（Civitai／サンプル画像から）", "zh": "补全缺失的触发词（来自 Civitai／示例图片）"},
+    "log_name_from_file": {"tr": "  🗂️ Civitai verisi yok; isim dosyanın kendi içinden alındı: {name}", "en": "  🗂️ No Civitai data; name taken from the file's own metadata: {name}", "ja": "  🗂️ Civitaiのデータなし。ファイル内のメタデータから名前を取得: {name}", "zh": "  🗂️ 没有 Civitai 数据；名称取自文件自带的元数据：{name}"},
+    "log_trigger_from_file": {"tr": "  🗂️ Trigger dosyanın eğitim etiketlerinden çıkarıldı: {words}", "en": "  🗂️ Trigger inferred from the file's training tags: {words}", "ja": "  🗂️ ファイル内の学習タグからトリガーを推測: {words}", "zh": "  🗂️ 从文件内的训练标签推断出触发词：{words}"},
+    "log_example_written": {"tr": "  📝 Örnek prompt notlara yazıldı: {text}", "en": "  📝 Example prompt saved to notes: {text}", "ja": "  📝 サンプルプロンプトをメモに保存: {text}", "zh": "  📝 示例提示词已写入备注：{text}"},
+    "switch_add_version": {"tr": "Sürüm adını dosya adına ekle (v2.0 gibi; aynı modelin sürümleri çakışmasın)", "en": "Add the version to the file name (e.g. v2.0, so versions of one model don't collide)", "ja": "バージョン名をファイル名に追加（v2.0 など。同一モデルの版が衝突しないように）", "zh": "在文件名中加入版本号（如 v2.0，避免同一模型的版本冲突）"},
+    "switch_example_prompt": {"tr": "Uzun açıklamayı + örnek görselleri tek bir örnek prompt'a çevirip LoRA notlarına yaz", "en": "Condense the long description + sample images into one example prompt in the LoRA notes", "ja": "長い説明＋サンプル画像を1つのサンプルプロンプトにまとめてLoRAのメモに保存", "zh": "将冗长的说明＋示例图片浓缩为一条示例提示词并写入 LoRA 备注"},
     "switch_use_samples": {"tr": "Örnek görsellerden de çıkarım yap (sadece eksik/tek kelimelik trigger'lara dokunur)", "en": "Also infer from sample images (only touches missing/single-word triggers)", "ja": "サンプル画像からも推測する（不足している/単語のみのトリガーにのみ作用）", "zh": "同时从示例图片中推断（仅影响缺失或单词触发词）"},
     "btn_start_rename": {"tr": "▶ Yeniden Adlandır & Trigger Doldur", "en": "▶ Rename & Fill Triggers", "ja": "▶ リネーム＆トリガー補完を開始", "zh": "▶ 开始重命名并填充触发词"},
 

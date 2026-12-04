@@ -27,8 +27,9 @@ import requests
 
 from lang import t
 from base_models import normalize_base_model
+import inference
 
-APP_VERSION = "2.7.0"
+APP_VERSION = "2.8.0"
 API_DOMAIN = "civitai.red"
 
 # By default Civitai's API only returns SFW sample images for a model
@@ -379,6 +380,8 @@ class Engine:
         self.rn_mode = StringVar(value="meaningless")
         self.rn_chk_trigger = BooleanVar(value=True)
         self.rn_chk_samples = BooleanVar(value=True)
+        self.rn_chk_versiyon = BooleanVar(value=True)
+        self.rn_chk_ornek = BooleanVar(value=True)
         self.rn_cakisma_mod = StringVar(value="rename")
 
         # --- KOPYA BULUCU (DUPLICATE) ---
@@ -431,7 +434,7 @@ class Engine:
             },
             "rn": {
                 "kaynak": self.rn_kaynak.get(), "mode": self.rn_mode.get(),
-                "trigger": self.rn_chk_trigger.get(), "samples": self.rn_chk_samples.get(), "cakisma_mod": self.rn_cakisma_mod.get(),
+                "trigger": self.rn_chk_trigger.get(), "samples": self.rn_chk_samples.get(), "versiyon": self.rn_chk_versiyon.get(), "ornek": self.rn_chk_ornek.get(), "cakisma_mod": self.rn_cakisma_mod.get(),
             },
             "dup": {
                 "kaynak": self.dup_kaynak.get(), "hedef": self.dup_hedef.get(), "cakisma_mod": self.dup_cakisma_mod.get(),
@@ -492,6 +495,8 @@ class Engine:
                 self.rn_mode.set(d.get("mode", "meaningless"))
                 self.rn_chk_trigger.set(d.get("trigger", True))
                 self.rn_chk_samples.set(d.get("samples", True))
+                self.rn_chk_versiyon.set(d.get("versiyon", True))
+                self.rn_chk_ornek.set(d.get("ornek", True))
                 self.rn_cakisma_mod.set(d.get("cakisma_mod", "rename"))
 
             if "dup" in ayarlar:
@@ -714,7 +719,7 @@ class Engine:
         elif mod == "rename":
             kaynak = self.rn_kaynak.get()
             hedef = kaynak
-            config = {"mode": self.rn_mode.get(), "trigger": self.rn_chk_trigger.get(), "samples": self.rn_chk_samples.get(), "cakisma": self.rn_cakisma_mod.get()}
+            config = {"mode": self.rn_mode.get(), "trigger": self.rn_chk_trigger.get(), "samples": self.rn_chk_samples.get(), "versiyon": self.rn_chk_versiyon.get(), "ornek": self.rn_chk_ornek.get(), "cakisma": self.rn_cakisma_mod.get()}
             if not kaynak:
                 return messagebox.showwarning(t("dialog_warning_title", self.lang), t("dialog_warning_no_folder", self.lang))
         elif mod == "duplicate":
@@ -1365,6 +1370,12 @@ class Engine:
         if not description_html:
             return ""
 
+        # Authors usually <code>/bold the real trigger next to a 'trigger
+        # word' sentence - the most precise signal, so it goes first.
+        kodlu = inference.trigger_kod_etiketlerinden(description_html)
+        if kodlu:
+            return ", ".join(kodlu)
+
         # Preserve paragraph breaks from block-level HTML tags before
         # stripping the rest - otherwise "Clothing:\n<items>" collapses
         # into one run-on line and section scoping breaks.
@@ -1536,7 +1547,61 @@ class Engine:
                 return a
         return ""
 
+    def _model_ust_veri(self, m_id, headers):
+        """Model-level data (description, tags, name), cached per run so
+        several versions of one model cost a single request."""
+        cache = getattr(self, "_ust_cache", None)
+        if cache is None:
+            cache = self._ust_cache = {}
+        if m_id in cache:
+            return cache[m_id]
+        try:
+            r = self.session.get(f"https://{API_DOMAIN}/api/v1/models/{m_id}", headers=headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
+            if r.status_code == 200:
+                v = r.json()
+                cache[m_id] = {"description": v.get("description") or "", "tags": v.get("tags") or [], "name": v.get("name") or ""}
+                return cache[m_id]
+            self.log_yaz(t("log_api_failed_detail", self.lang, status=r.status_code))
+        except Exception as e:
+            self.log_yaz(t("log_api_failed_detail", self.lang, status=str(e)))
+        return None
+
+    @staticmethod
+    def _yerel_isim_temizle(ad):
+        ad = re.sub(r"[-_]\d{6}$", "", ad.strip())      # trainer epoch suffix: name-000008
+        ad = re.sub(r"[_]+", " ", ad).strip()
+        return ad
+
+    def _ornek_notu_yaz(self, root, base_adi, triggers, aciklama_html, images, model_adi, tags=None):
+        """Write an example prompt (+ recommended weight) into the .json
+        'notes' / 'preferred weight' fields that A1111 / Forge LoRA cards
+        show. Never overwrites something the user already has."""
+        json_path = os.path.join(root, base_adi + ".json")
+        try:
+            meta = {}
+            if os.path.exists(json_path):
+                with open(json_path, "r", encoding="utf-8") as f:
+                    meta = json.load(f) or {}
+            if str(meta.get("notes") or "").strip():
+                return False
+            sonuc = inference.ornek_prompt_olustur(
+                base_adi, triggers, aciklama_html, images,
+                baslik_kelimeleri=sorted(self._anlamli_kelimeler(model_adi)),
+                ornek_filtre=(lambda g: self._kiyafet_ogelerini_ele(g, model_adi)) if self._model_turu(model_adi, tags) == "poz_konsept" else None,
+            )
+            if not sonuc:
+                return False
+            meta["notes"] = sonuc["text"]
+            if sonuc["agirlik"] and not meta.get("preferred weight"):
+                meta["preferred weight"] = sonuc["agirlik"]
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=4, ensure_ascii=False)
+            return sonuc["text"]
+        except Exception:
+            return False
+
     def ana_motor_rename(self, mod, kaynak, hedef, config):
+        self._ust_cache = {}
         self.islem_devam_ediyor = True
         self.istatistik_yeniden_adlandirilan = 0
         self.istatistik_trigger_dolduruldu = 0
@@ -1570,6 +1635,8 @@ class Engine:
             self.log_yaz(t("log_model", self.lang, file=file))
 
             m_id, model_verisi, model_adi, trained_words, images, tags, taban_raw = None, None, None, [], [], [], None
+            surum_adi, surum_aciklama, model_tipi = "", "", ""
+            yerel_meta = None
 
             info_p = os.path.join(root, base_adi + ".civitai.info")
             if os.path.exists(info_p):
@@ -1578,6 +1645,9 @@ class Engine:
                         j = json.load(f)
                         m_id = j.get("modelId") or j.get("id")
                         model_adi = (j.get("model") or {}).get("name")
+                        model_tipi = (j.get("model") or {}).get("type") or ""
+                        surum_adi = j.get("name") or ""
+                        surum_aciklama = j.get("description") or ""
                         trained_words = j.get("trainedWords") or []
                         images = j.get("images") or []
                         tags = j.get("tags") or []
@@ -1596,6 +1666,9 @@ class Engine:
                         model_verisi = cevap.json()
                         m_id = model_verisi.get("modelId")
                         model_adi = model_adi or (model_verisi.get("model") or {}).get("name")
+                        model_tipi = model_tipi or (model_verisi.get("model") or {}).get("type") or ""
+                        surum_adi = surum_adi or model_verisi.get("name") or ""
+                        surum_aciklama = surum_aciklama or model_verisi.get("description") or ""
                         trained_words = trained_words or model_verisi.get("trainedWords") or []
                         images = images or model_verisi.get("images") or []
                         taban_raw = taban_raw or model_verisi.get("baseModel")
@@ -1604,17 +1677,26 @@ class Engine:
                 except Exception as e:
                     self.log_yaz(t("log_api_failed_detail", self.lang, status=str(e)))
 
+            # No Civitai data: the file itself often still knows its title and
+            # base model (trainer metadata inside the .safetensors header).
+            if not model_adi and config["mode"] != "none" and is_meaningless_name(base_adi):
+                yerel_meta = inference.safetensors_ust_veri(dosya_yolu)
+                ad = self._yerel_isim_temizle(inference.yerel_isim(yerel_meta))
+                if ad and not is_meaningless_name(ad):
+                    model_adi = ad
+                    taban_raw = taban_raw or inference.yerel_taban_model(yerel_meta)
+                    self.log_yaz(t("log_name_from_file", self.lang, name=ad))
+
             if not model_adi:
                 self.log_yaz(t("log_no_metadata", self.lang))
             else:
-                yeniden_ad_gerekli = (config["mode"] == "all" and self.dosya_temizle_adi(model_adi) != base_adi) or \
+                temiz_ad = inference.temiz_model_adi(model_adi)
+                ek = inference.surum_eki(surum_adi, temiz_ad) if config.get("versiyon") else ""
+                taban_temiz = normalize_base_model(taban_raw, "") if taban_raw else ""
+                yeni_base = self.dosya_temizle_adi(f"{temiz_ad}{ek} - {taban_temiz}" if taban_temiz else f"{temiz_ad}{ek}")
+                yeniden_ad_gerekli = (config["mode"] == "all" and yeni_base != base_adi) or \
                                      (config["mode"] == "meaningless" and is_meaningless_name(base_adi))
                 if yeniden_ad_gerekli:
-                    taban_temiz = normalize_base_model(taban_raw, "") if taban_raw else ""
-                    if taban_temiz:
-                        yeni_base = self.dosya_temizle_adi(f"{model_adi} - {taban_temiz}")
-                    else:
-                        yeni_base = self.dosya_temizle_adi(model_adi)
                     if yeni_base != base_adi:
                         sonuc = self.rename_related_files(root, base_adi, yeni_base, config["cakisma"])
                         if sonuc:
@@ -1623,6 +1705,9 @@ class Engine:
                             base_adi = yeni_base
                 elif config["mode"] == "meaningless":
                     self.log_yaz(t("log_rename_meaningless_skip", self.lang))
+
+            aciklama_metni = None   # fetched lazily, shared by trigger + example prompt
+            son_triggerlar = []
 
             if config["trigger"]:
                 # What's already saved, as a list - trainedWords first
@@ -1648,24 +1733,19 @@ class Engine:
                     # the extra API/sample-image work entirely.
                     self._trigger_dosyalarini_guncelle(root, base_adi, ", ".join(mevcut_liste))
                     self.log_yaz(t("log_trigger_already", self.lang))
+                    son_triggerlar = list(mevcut_liste)
                 else:
                     aciklama_metni = ""
                     if m_id:
-                        try:
-                            r2 = self.session.get(f"https://{API_DOMAIN}/api/v1/models/{m_id}", headers=headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
-                            if r2.status_code == 200:
-                                model_ust_veri = r2.json()
-                                if not tags:
-                                    tags = model_ust_veri.get("tags") or []
-                                aciklama_metni = model_ust_veri.get("description", "")
-                                if not model_adi:
-                                    model_adi = model_ust_veri.get("name") or model_adi
-                            else:
-                                self.log_yaz(t("log_api_failed_detail", self.lang, status=r2.status_code))
-                        except Exception as e:
-                            self.log_yaz(t("log_api_failed_detail", self.lang, status=str(e)))
+                        ust = self._model_ust_veri(m_id, headers)
+                        if ust:
+                            if not tags:
+                                tags = ust["tags"]
+                            aciklama_metni = (surum_aciklama or "") + "\n" + (ust["description"] or "")
+                            model_adi = model_adi or ust["name"]
                     else:
                         self.log_yaz(t("log_no_model_id", self.lang))
+                        aciklama_metni = surum_aciklama or ""
 
                     if len(mevcut_liste) == 1:
                         # A single word/phrase already exists (often
@@ -1682,19 +1762,45 @@ class Engine:
                             self._trigger_dosyalarini_guncelle(root, base_adi, kelimeler, zorla=True)
                             self.log_yaz(t("log_trigger_augmented", self.lang, original=tek_kelime, added=ayrisik))
                             self.istatistik_trigger_dolduruldu += 1
+                            son_triggerlar = [tek_kelime, ayrisik]
                         else:
                             self.log_yaz(t("log_trigger_single_kept", self.lang, word=tek_kelime))
+                            son_triggerlar = [tek_kelime]
                     else:
                         # Nothing usable saved yet - run the full
                         # extraction pipeline (sample images -> tag
                         # boost -> description).
-                        kelimeler = self._trigger_kelimeleri_cikar(images, tags=tags, model_adi=model_adi or "", aciklama=aciklama_metni) if config.get("samples") else ""
+                        poz_konsept = self._model_turu(model_adi, tags) == "poz_konsept"
+                        kelimeler = ""
                         kaynak_aciklama = False
-                        if not kelimeler and aciklama_metni:
-                            kelimeler = self._aciklamadan_trigger_cikar(aciklama_metni)
-                            if kelimeler and self._model_turu(model_adi, tags) == "poz_konsept":
+                        kaynak_dosya = False
+                        # 1) the author's own highlighted trigger (<code>/bold next to
+                        #    a 'trigger word' sentence) is the most reliable source.
+                        kod = inference.trigger_kod_etiketlerinden(aciklama_metni) if aciklama_metni else []
+                        if kod:
+                            kelimeler = ", ".join(kod)
+                            if poz_konsept:
                                 kelimeler = self._kiyafet_ogelerini_ele(kelimeler, model_adi)
                             kaynak_aciklama = bool(kelimeler)
+                        # 2) sample-image prompts related to title/description
+                        if not kelimeler and config.get("samples"):
+                            kelimeler = self._trigger_kelimeleri_cikar(images, tags=tags, model_adi=model_adi or "", aciklama=aciklama_metni)
+                        # 3) free-text description parsing
+                        if not kelimeler and aciklama_metni:
+                            kelimeler = self._aciklamadan_trigger_cikar(aciklama_metni)
+                            if kelimeler and poz_konsept:
+                                kelimeler = self._kiyafet_ogelerini_ele(kelimeler, model_adi)
+                            kaynak_aciklama = bool(kelimeler)
+                        # 4) tags the trainer stored inside the file itself
+                        if not kelimeler:
+                            if yerel_meta is None:
+                                yerel_meta = inference.safetensors_ust_veri(dosya_yolu)
+                            yerel = inference.yerel_trigger_adaylari(yerel_meta)
+                            if yerel:
+                                kelimeler = ", ".join(yerel)
+                                if poz_konsept:
+                                    kelimeler = self._kiyafet_ogelerini_ele(kelimeler, model_adi)
+                                kaynak_dosya = bool(kelimeler)
 
                         if kelimeler:
                             parcalar = [k.strip() for k in kelimeler.split(",") if k.strip()]
@@ -1703,13 +1809,43 @@ class Engine:
                                 if ayrisik and ayrisik.lower() != parcalar[0].lower():
                                     kelimeler = f"{parcalar[0]}, {ayrisik}"
                             self._trigger_dosyalarini_guncelle(root, base_adi, kelimeler)
-                            if kaynak_aciklama:
+                            son_triggerlar = [k.strip() for k in kelimeler.split(",") if k.strip()]
+                            if kaynak_dosya:
+                                self.log_yaz(t("log_trigger_from_file", self.lang, words=kelimeler))
+                            elif kaynak_aciklama:
                                 self.log_yaz(t("log_trigger_from_description", self.lang, words=kelimeler))
                             else:
                                 self.log_yaz(t("log_trigger_extracted", self.lang, words=kelimeler))
                             self.istatistik_trigger_dolduruldu += 1
                         else:
                             self.log_yaz(t("log_trigger_none_found", self.lang))
+
+            # Example prompt: condense the (often very long) description and the
+            # sample images into one ready-to-use prompt in the LoRA card's notes.
+            if config.get("ornek") and (model_tipi or "").lower() not in ("checkpoint", "textualinversion", "hypernetwork", "vae") \
+                    and not self.durdurma.is_set():
+                try:
+                    json_path = os.path.join(root, base_adi + ".json")
+                    notlar_dolu = False
+                    if os.path.exists(json_path):
+                        with open(json_path, "r", encoding="utf-8") as f:
+                            notlar_dolu = bool(str((json.load(f) or {}).get("notes") or "").strip())
+                    if not notlar_dolu:
+                        if not son_triggerlar:
+                            son_triggerlar = [str(w).strip() for w in (trained_words or []) if str(w).strip()]
+                        if aciklama_metni is None:
+                            aciklama_metni = surum_aciklama or ""
+                            if m_id:
+                                ust = self._model_ust_veri(m_id, headers)
+                                if ust:
+                                    tags = tags or ust["tags"]
+                                    aciklama_metni = (surum_aciklama or "") + "\n" + (ust["description"] or "")
+                                    model_adi = model_adi or ust["name"]
+                        yazildi = self._ornek_notu_yaz(root, base_adi, son_triggerlar, aciklama_metni, images, model_adi or base_adi, tags)
+                        if yazildi:
+                            self.log_yaz(t("log_example_written", self.lang, text=yazildi.split("\n")[0][:160]))
+                except Exception:
+                    pass
 
             ilerleme_orani = (index + 1) / toplam_model if toplam_model > 0 else 1
             self.progress_bar.set(ilerleme_orani)

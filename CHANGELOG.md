@@ -7,6 +7,13 @@ This file summarizes every change made since v1.4 in one place.
 
 ## 🇹🇷 Türkçe
 
+### 🧠 v2.8.0 — Daha akıllı adlandırma ve açıklama okuma
+- **Temiz isimler:** Civitai başlığındaki emoji, `[Illustrious]` / `| Pony` gibi taban model etiketleri ve gereksiz "LoRA" kelimesi dosya adından ayıklanır (taban model zaten sona ayrıca eklenir).
+- **Sürüm adı dosya adına eklenir** (`Maid Outfit v2.0 - Illustrious`, `... (Lite) - ...`). Aynı modelin farklı sürümleri artık çakışmaz. Ayrı bir anahtarla kapatılabilir. Not: "Civitai Adından Farklı Olan Tümü" modunda eski adlandırmaya sahip dosyalar yeni biçime yeniden adlandırılır.
+- **Dosyanın kendi içinden çıkarım:** Civitai'de kaydı olmayan dosyalarda `.safetensors` başlığındaki eğitim bilgisi (başlık/çıktı adı, taban model, en sık eğitim etiketleri) okunur; anlamsız dosya adı ve eksik trigger buradan doldurulur. Ağırlıklar okunmaz, yalnızca başlık.
+- **Açıklamadan daha iyi trigger:** Yazarın `<code>` / kalın yazdığı trigger kelimeleri en güvenilir kaynak olarak ilk sırada okunur. Sürüm açıklaması da model açıklamasıyla birlikte değerlendirilir.
+- **Uzun açıklama → örnek prompt:** Açıklama + örnek görseller tek bir kullanıma hazır örneğe çevrilir ve LoRA kartının `notes` alanına yazılır: `<lora:ad:ağırlık>, trigger, ...`, Negative ve Settings (CFG/sampler/steps/clip skip). Önerilen ağırlık açıklamadan okunup `preferred weight` alanına yazılır. Dolu notlara dokunulmaz; poz/konsept LoRA'larında örnekteki tesadüfi kıyafetler ayıklanır.
+
 ### ⏹ v2.7.0 — Durdur düğmesi
 - Log kartına **Durdur** düğmesi eklendi. İşlem sırasında aktif olur; basınca geçerli dosya bitince işlem durur, o ana kadar yapılanlar korunur ve butonlar tekrar açılır. Artık programı kapatıp açmak gerekmez.
 - Tüm modlarda çalışır (Checkpoint/LoRA düzenleme, Akıllı Temizlik, İsim & Trigger, Kopya Bulucu). Kopya Bulucu'da tarama aşamasında durdurulursa hiçbir dosya taşınmaz.
@@ -114,6 +121,13 @@ This file summarizes every change made since v1.4 in one place.
 ---
 
 ## 🇬🇧 English
+
+### 🧠 v2.8.0 — Smarter renaming and description reading
+- **Clean names:** emoji, `[Illustrious]` / `| Pony` base-model tags and stray "LoRA" words are stripped from the Civitai title before it becomes a file name (the base model is appended separately).
+- **Version name in the file name** (`Maid Outfit v2.0 - Illustrious`, `... (Lite) - ...`), so versions of one model no longer collide. Can be switched off. Note: in "All That Differ From Civitai Title" mode, files with the old naming are renamed to the new format.
+- **Inference from the file itself:** for files Civitai doesn't know, the `.safetensors` header is read (title/output name, base model, most frequent training tags) to fix meaningless names and fill missing triggers. Weights are never read, only the header.
+- **Better triggers from descriptions:** words the author put in `<code>` / bold are read first as the most reliable source. The version description is evaluated together with the model description.
+- **Long description → example prompt:** description + sample images are condensed into one ready-to-use example written to the LoRA card's `notes`: `<lora:name:weight>, trigger, ...`, Negative and Settings (CFG/sampler/steps/clip skip). The recommended weight is parsed into `preferred weight`. Existing notes are never overwritten; incidental clothing is stripped from pose/concept examples.
 
 ### ⏹ v2.7.0 — Stop button
 - A **Stop** button was added to the log card. It is enabled while a job runs; pressing it stops after the current file, keeps everything done so far and re-enables the action buttons. No need to close and reopen the app.
