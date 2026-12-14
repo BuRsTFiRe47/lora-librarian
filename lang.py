@@ -90,22 +90,26 @@ TRANSLATIONS = {
     "btn_start_rename": {"tr": "▶ Yeniden Adlandır & Trigger Doldur", "en": "▶ Rename & Fill Triggers", "ja": "▶ リネーム＆トリガー補完を開始", "zh": "▶ 开始重命名并填充触发词"},
 
     "dup_info_text": {
-        "tr": "Aynı dosya içeriğine (hash) sahip LoRA'ları bulur. Her grupta hangisinin tutulacağına şu sırayla karar verir: yanında Civitai bilgisi (.civitai.info) olan, ismi anlamlı olan, en sığ klasördeki. Diğerleri, ilişkili TÜM dosyalarıyla (.civitai.info, önizleme görselleri, .json vb.) birlikte çöp klasörüne taşınır — kalıcı silinmez.",
-        "en": "Finds LoRAs with identical file content (hash). In each group, decides which copy to keep in this order: the one with Civitai metadata (.civitai.info) next to it, the one with a meaningful filename, the one in the shallowest folder. The others are moved to the trash folder along with ALL their related files (.civitai.info, preview images, .json, etc.) - nothing is permanently deleted.",
-        "ja": "同一のファイル内容（ハッシュ）を持つLoRAを検出します。各グループで、次の順序でどのコピーを残すかを決定します：Civitaiメタデータ（.civitai.info）が付随しているもの、意味のあるファイル名のもの、最も浅いフォルダにあるもの。それ以外はすべての関連ファイル（.civitai.info、プレビュー画像、.jsonなど）とともにゴミ箱フォルダへ移動されます - 完全に削除されることはありません。",
-        "zh": "查找文件内容完全相同（哈希值相同）的 LoRA。在每组中，按以下顺序决定保留哪个副本：附带 Civitai 元数据（.civitai.info）的、文件名有意义的、位于最浅文件夹中的。其余的连同所有相关文件（.civitai.info、预览图片、.json 等）一起移动到回收站文件夹——不会被永久删除。",
+        "tr": "Aynı dosya içeriğine (hash) sahip LoRA'ları bulur. Her grupta hangisinin tutulacağına şu sırayla karar verir: yanında Civitai bilgisi (.civitai.info) olan, ismi anlamlı olan, en sığ klasördeki. Diğerleri, ilişkili TÜM dosyalarıyla (.civitai.info, önizleme görselleri, .json vb.) birlikte çöp klasörüne taşınır — kalıcı silinmez. Ayrıca çift önizlemeleri de temizler: modelin xxx.preview.* (png/jpg/webp/mp4...) dosyası varsa, aynı isimli düz xxx.png/jpg... kopyaları 'Önizleme Kopyaları' klasörüne taşınır; tek başına duran düz görsel xxx.preview.* adına çevrilir.",
+        "en": "Finds LoRAs with identical file content (hash). In each group, decides which copy to keep in this order: the one with Civitai metadata (.civitai.info) next to it, the one with a meaningful filename, the one in the shallowest folder. The others are moved to the trash folder along with ALL their related files (.civitai.info, preview images, .json, etc.) - nothing is permanently deleted. It also cleans duplicate previews: when a model has a name.preview.* (png/jpg/webp/mp4...), any plain name.png/jpg/... copy is moved to a 'Preview Duplicates' folder; a lone plain image is renamed to name.preview.*.",
+        "ja": "同一のファイル内容（ハッシュ）を持つLoRAを検出します。各グループで、次の順序でどのコピーを残すかを決定します：Civitaiメタデータ（.civitai.info）が付随しているもの、意味のあるファイル名のもの、最も浅いフォルダにあるもの。それ以外はすべての関連ファイル（.civitai.info、プレビュー画像、.jsonなど）とともにゴミ箱フォルダへ移動されます - 完全に削除されることはありません。また重複プレビューも整理します：name.preview.*（png/jpg/webp/mp4など）がある場合、通常の name.png/jpg などのコピーは「重複プレビュー」フォルダへ移動し、単独の通常画像は name.preview.* に名前変更します。",
+        "zh": "查找文件内容完全相同（哈希值相同）的 LoRA。在每组中，按以下顺序决定保留哪个副本：附带 Civitai 元数据（.civitai.info）的、文件名有意义的、位于最浅文件夹中的。其余的连同所有相关文件（.civitai.info、预览图片、.json 等）一起移动到回收站文件夹——不会被永久删除。同时会清理重复预览图：当模型已有 name.preview.*（png/jpg/webp/mp4 等）时，多余的 name.png/jpg 等副本会移到“重复预览图”文件夹；仅有普通图片时会改名为 name.preview.*。",
     },
     "btn_start_duplicate": {"tr": "▶ Kopyaları Bul & Temizle", "en": "▶ Find & Clean Duplicates", "ja": "▶ 重複を検出してクリーンアップ", "zh": "▶ 查找并清理重复文件"},
 
+    "folder_dup_previews": {"tr": "Önizleme Kopyaları", "en": "Preview Duplicates", "ja": "重複プレビュー", "zh": "重复预览图"},
+    "log_prev_scan": {"tr": "[Önizleme] Çift önizlemeler taranıyor (xxx.preview.* asıl kabul edilir)...", "en": "[Preview] Scanning duplicate previews (xxx.preview.* is the canonical one)...", "ja": "[プレビュー] 重複プレビューをスキャン中（xxx.preview.* を正とします）...", "zh": "[预览] 正在扫描重复预览图（以 xxx.preview.* 为准）..."},
+    "log_prev_dup_moved": {"tr": "   [🖼️] Çift önizleme taşındı: {file}", "en": "   [🖼️] Duplicate preview moved: {file}", "ja": "   [🖼️] 重複プレビューを移動: {file}", "zh": "   [🖼️] 已移动重复预览图：{file}"},
+    "log_prev_normalized": {"tr": "   [🏷️] Önizleme standart ada çevrildi: {old} -> {new}", "en": "   [🏷️] Preview renamed to the standard name: {old} -> {new}", "ja": "   [🏷️] プレビューを標準名に変更: {old} -> {new}", "zh": "   [🏷️] 预览图已改为标准名称：{old} -> {new}"},
     "log_dup_hashing": {"tr": "[Hash] Tüm dosyalar taranıyor...", "en": "[Hash] Scanning all files...", "ja": "[ハッシュ] すべてのファイルをスキャン中...", "zh": "[哈希] 正在扫描所有文件..."},
     "log_dup_groups_found": {"tr": "[Bilgi] {count} adet kopya grubu bulundu.", "en": "[Info] Found {count} duplicate group(s).", "ja": "[情報] {count}件の重複グループが見つかりました。", "zh": "[信息] 找到 {count} 个重复组。"},
     "log_dup_group": {"tr": "   [🧬] Tutulan: {kept} — {count} kopya taşınıyor...", "en": "   [🧬] Kept: {kept} — moving {count} duplicate(s)...", "ja": "   [🧬] 保持：{kept} — {count}件の重複を移動中...", "zh": "   [🧬] 保留：{kept} — 正在移动 {count} 个重复文件..."},
 
     "summary_text_duplicate": {
-        "tr": "✅ İşlem Başarıyla Tamamlandı!\n\n🧬 Bulunan Kopya Grubu: {groups}\n🗑️ Taşınan Kopya Dosya: {moved}\n🧹 Silinen Boş Klasör: {empty}",
-        "en": "✅ Operation Completed Successfully!\n\n🧬 Duplicate Groups Found: {groups}\n🗑️ Duplicate Files Moved: {moved}\n🧹 Empty Folders Deleted: {empty}",
-        "ja": "✅ 処理が正常に完了しました！\n\n🧬 検出された重複グループ数：{groups}\n🗑️ 移動された重複ファイル数：{moved}\n🧹 削除された空フォルダ数：{empty}",
-        "zh": "✅ 操作已成功完成！\n\n🧬 找到的重复组数：{groups}\n🗑️ 已移动的重复文件数：{moved}\n🧹 已删除的空文件夹数：{empty}",
+        "tr": "✅ İşlem Başarıyla Tamamlandı!\n\n🧬 Bulunan Kopya Grubu: {groups}\n🗑️ Taşınan Kopya Dosya: {moved}\n🖼️ Taşınan Kopya Önizleme: {prev}\n🏷️ .preview Adına Çevrilen Önizleme: {fixed}\n🧹 Silinen Boş Klasör: {empty}",
+        "en": "✅ Operation Completed Successfully!\n\n🧬 Duplicate Groups Found: {groups}\n🗑️ Duplicate Files Moved: {moved}\n🖼️ Duplicate Previews Moved: {prev}\n🏷️ Previews Renamed to .preview: {fixed}\n🧹 Empty Folders Deleted: {empty}",
+        "ja": "✅ 処理が正常に完了しました！\n\n🧬 検出された重複グループ数：{groups}\n🗑️ 移動された重複ファイル数：{moved}\n🖼️ 移動された重複プレビュー数：{prev}\n🏷️ .preview 名に変更されたプレビュー数：{fixed}\n🧹 削除された空フォルダ数：{empty}",
+        "zh": "✅ 操作已成功完成！\n\n🧬 找到的重复组数：{groups}\n🗑️ 已移动的重复文件数：{moved}\n🖼️ 已移动的重复预览图数：{prev}\n🏷️ 已改名为 .preview 的预览数：{fixed}\n🧹 已删除的空文件夹数：{empty}",
     },
 
     "log_rename_meaningless_skip": {"tr": "   [Atlandı] İsim zaten anlamlı görünüyor.", "en": "   [Skipped] Name already looks meaningful.", "ja": "   [スキップ] 名前は既に意味があるようです。", "zh": "   [已跳过] 文件名看起来已经有意义。"},

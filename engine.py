@@ -29,7 +29,7 @@ from lang import t
 from base_models import normalize_base_model
 import inference
 
-APP_VERSION = "2.8.0"
+APP_VERSION = "2.9.1"
 API_DOMAIN = "civitai.red"
 
 # By default Civitai's API only returns SFW sample images for a model
@@ -39,6 +39,10 @@ API_DOMAIN = "civitai.red"
 # NSFW LoRAs. browsingLevel=31 is the bitmask for "show every content
 # level" (1 PG + 2 PG13 + 4 R + 8 X + 16 XXX); nsfw=true is the older
 # equivalent, sent alongside for endpoints that only recognize it.
+ONIZLEME_RESIM_UZ = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")
+ONIZLEME_VIDEO_UZ = (".mp4", ".webm")
+ONIZLEME_UZ = ONIZLEME_RESIM_UZ + ONIZLEME_VIDEO_UZ
+MODEL_UZ = (".safetensors", ".ckpt", ".pt")
 CIVITAI_CONTENT_PARAMS = {"nsfw": "true", "browsingLevel": 31}
 
 # Native display names shown on the language switcher - shown in each
@@ -632,6 +636,99 @@ class Engine:
             self.istatistik_bos_klasor += temizlenen
             self.log_yaz(t("log_empty_folders", self.lang, count=temizlenen))
 
+    @staticmethod
+    def _onizleme_var_mi(root, base_adi):
+        """Is there ANY preview for this model - the canonical
+        'name.preview.ext' (image or video) or a plain 'name.ext'?"""
+        for ext in ONIZLEME_UZ:
+            if os.path.exists(os.path.join(root, base_adi + ".preview" + ext)) or os.path.exists(os.path.join(root, base_adi + ext)):
+                return True
+        return False
+
+    @staticmethod
+    def _icerik_uzantisi(content):
+        """Real extension from the file signature (image or video)."""
+        if not content or len(content) < 12:
+            return None
+        if content[:8] == b"\x89PNG\r\n\x1a\n":
+            return ".png"
+        if content[:3] == b"\xff\xd8\xff":
+            return ".jpg"
+        if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+            return ".webp"
+        if content[:6] in (b"GIF87a", b"GIF89a"):
+            return ".gif"
+        if content[4:8] == b"ftyp":
+            return ".mp4"
+        if content[:4] == b"\x1aE\xdf\xa3":
+            return ".webm"
+        return None
+
+    def _tek_dosya_tasi(self, root, dosya, hedef_klasor, cakisma_kodu):
+        try:
+            os.makedirs(hedef_klasor, exist_ok=True)
+            eski = os.path.join(root, dosya)
+            yeni = os.path.join(hedef_klasor, dosya)
+            if os.path.exists(yeni):
+                if cakisma_kodu == "skip":
+                    return False
+                if cakisma_kodu == "overwrite":
+                    os.remove(yeni)
+                else:
+                    isim, uzanti = os.path.splitext(dosya)
+                    n = 1
+                    while os.path.exists(yeni):
+                        yeni = os.path.join(hedef_klasor, f"{isim}_{n}{uzanti}")
+                        n += 1
+            shutil.move(eski, yeni)
+            return True
+        except Exception:
+            self.log_yaz(t("log_move_failed", self.lang))
+            return False
+
+    def _onizleme_temizle(self, kaynak, hedef, config):
+        """Preview duplicates. The canonical preview is 'name.preview.ext'
+        (png/jpg/webp/gif/avif/mp4/webm). A plain 'name.ext' next to a
+        model that already has a '.preview.' file is a redundant copy and is
+        moved to the duplicates folder (never deleted). If a model only has
+        plain images, the best one becomes its '.preview.' file and the rest
+        move away."""
+        klasor = os.path.join(hedef, t("folder_duplicates", self.lang), t("folder_dup_previews", self.lang))
+        hedef_abs = os.path.abspath(hedef)
+        for root, dirs, files in os.walk(kaynak):
+            if os.path.abspath(root).startswith(hedef_abs + os.sep) or os.path.abspath(root) == hedef_abs:
+                dirs[:] = []
+                continue
+            if self.durdurma.is_set():
+                return
+            dosyalar = set(files)
+            for model in [f for f in files if f.lower().endswith(MODEL_UZ)]:
+                base = os.path.splitext(model)[0]
+                preview = [f for f in dosyalar if os.path.splitext(f)[1].lower() in ONIZLEME_UZ and os.path.splitext(f)[0] == base + ".preview"]
+                duz = [f for f in dosyalar if os.path.splitext(f)[1].lower() in ONIZLEME_UZ and os.path.splitext(f)[0] == base]
+                if not duz:
+                    continue
+                if not preview:
+                    # promote the biggest plain file to the canonical name
+                    duz.sort(key=lambda f: os.path.getsize(os.path.join(root, f)), reverse=True)
+                    en_iyi = duz.pop(0)
+                    ext = os.path.splitext(en_iyi)[1]
+                    yeni_ad = base + ".preview" + ext
+                    if not os.path.exists(os.path.join(root, yeni_ad)):
+                        try:
+                            os.rename(os.path.join(root, en_iyi), os.path.join(root, yeni_ad))
+                            dosyalar.discard(en_iyi)
+                            dosyalar.add(yeni_ad)
+                            self.istatistik_onizleme_duzeltilen += 1
+                            self.log_yaz(t("log_prev_normalized", self.lang, old=en_iyi, new=yeni_ad))
+                        except Exception:
+                            duz = []
+                for f in duz:
+                    if self._tek_dosya_tasi(root, f, klasor, config["cakisma"]):
+                        dosyalar.discard(f)
+                        self.istatistik_onizleme_kopya += 1
+                        self.log_yaz(t("log_prev_dup_moved", self.lang, file=f))
+
     def dosyalari_tasi(self, dosya_adi, kaynak_klasor, hedef_tam_yol, cakisma_kodu, islem_tipi):
         if not os.path.exists(hedef_tam_yol):
             try:
@@ -792,7 +889,7 @@ class Engine:
             base_adi = os.path.splitext(file)[0]
             self.log_yaz(t("log_model", self.lang, file=file))
 
-            resim_var = any(os.path.exists(os.path.join(root, base_adi + ext)) for ext in [".png", ".jpg", ".jpeg", ".webp"])
+            resim_var = self._onizleme_var_mi(root, base_adi)
             json_var = any(os.path.exists(os.path.join(root, base_adi + ext)) for ext in [".json", ".civitai.info"])
 
             m_id, t_taban_raw, t_yaratici = None, None, unknown_creator
@@ -901,14 +998,22 @@ class Engine:
 
             elif mod in ["checkpoint", "lora"]:
                 if config["resim"] and not resim_var and model_verisi and model_verisi.get("images"):
-                    img_url = model_verisi["images"][0]["url"]
+                    # Prefer a real image as the cover; fall back to a video
+                    # (saved as name.preview.mp4/.webm) only when that is all
+                    # the model has.
+                    imgs = model_verisi["images"]
+                    sirali = [i for i in imgs if str(i.get("type") or "image").lower() != "video"] or imgs
+                    img_url = sirali[0]["url"]
                     indirildi = False
                     for varyant_url in self._resim_url_varyantlari(img_url):
                         try:
-                            r_img = self.session.get(varyant_url, timeout=15)
-                            if r_img.status_code == 200 and self._gecerli_resim_mi(r_img.content):
-                                ext = self._resim_uzantisi_belirle(r_img.headers.get("Content-Type", ""), varyant_url)
-                                with open(os.path.join(root, base_adi + ext), "wb") as f:
+                            r_img = self.session.get(varyant_url, timeout=30)
+                            if r_img.status_code != 200:
+                                continue
+                            ext = self._icerik_uzantisi(r_img.content)
+                            if ext:
+                                # canonical name: name.preview.ext - the only cover
+                                with open(os.path.join(root, base_adi + ".preview" + ext), "wb") as f:
                                     f.write(r_img.content)
                                 self.log_yaz(t("log_cover_downloaded", self.lang))
                                 indirildi = True
@@ -1306,10 +1411,9 @@ class Engine:
             (v["count"], v["original"], _iliski(key)) for key, v in tekrar_sayaci.items()
             if _giyim_kelimeleri.search(key) and (v["count"] >= esik_giyim or key in tags_lower)
         ]
-        # If at least one outfit phrase is tied to the title/description,
-        # the unrelated ones are incidental clothing from the sample images.
-        if any(a[2] > 0 for a in giyim_adaylari):
-            giyim_adaylari = [a for a in giyim_adaylari if a[2] > 0]
+        # Title/description relation only RANKS the phrases (related first);
+        # it never drops a frequently repeated outfit part - an outfit LoRA
+        # titled "Maid Outfit" still needs apron, skirt, thighhighs...
         giyim_adaylari.sort(key=lambda x: (-x[2], -x[0]))  # stable: ties keep prompt order
         giyim_adaylari = [(a[0], a[1]) for a in giyim_adaylari]
 
@@ -1893,6 +1997,8 @@ class Engine:
         self.istatistik_ayiklanan = 0
         self.istatistik_bos_klasor = 0
         self.istatistik_kopya_grubu = 0
+        self.istatistik_onizleme_kopya = 0
+        self.istatistik_onizleme_duzeltilen = 0
         self.progress_bar.set(0)
         self.lbl_yuzde.configure(text="%0")
         self.lbl_durum.configure(text=f'{t("status_label_prefix", self.lang)} {t("status_running", self.lang)}')
@@ -1951,6 +2057,10 @@ class Engine:
             self.progress_bar.set(ilerleme)
             self.lbl_yuzde.configure(text=f"%{int(ilerleme * 100)}")
 
+        if not self.durdurma.is_set():
+            self.log_yaz(t("log_prev_scan", self.lang))
+            self._onizleme_temizle(kaynak, hedef, config)
+
         self.bos_klasorleri_temizle(kaynak)
         self._motor_bitir_duplicate()
 
@@ -1961,6 +2071,8 @@ class Engine:
             groups=self.istatistik_kopya_grubu,
             moved=self.istatistik_ayiklanan,
             empty=self.istatistik_bos_klasor,
+            prev=self.istatistik_onizleme_kopya,
+            fixed=self.istatistik_onizleme_duzeltilen,
         )
         self.log_yaz(f'{t("log_summary_title", self.lang)}\n{ozet_metni}')
         self.lbl_durum.configure(text=self._bitis_durumu())

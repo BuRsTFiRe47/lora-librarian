@@ -7,6 +7,15 @@ This file summarizes every change made since v1.4 in one place.
 
 ## 🇹🇷 Türkçe
 
+### 🩹 v2.9.1 — Trigger çıkarımı gerilemesi düzeltildi
+- **Kıyafet LoRA'larında eksik trigger:** v2.6.0'daki "başlıkla ilişki" filtresi, başlıkla bağı olmayan kıyafet parçalarını atıyordu ("Maid Outfit" başlığında yalnızca `maid headdress` kalıyordu). Artık ilişki yalnızca **sıralamayı** etkiler; sık tekrarlanan hiçbir kıyafet parçası elenmez (eski davranış).
+- **Açıklamadaki kalın/kod yazı gürültüsü:** v2.8.0'daki "vurgulanan kelimeler" okuması, açıklamada rastgele kalın yazılmış ifadeleri (`Tag`, `detailed backgrounds`, `soft lighting`, `Illustrious`) trigger sanıp örnek görsellerden gelen doğru sonucun önüne geçebiliyordu. Artık yalnızca "trigger / activation / keyword" cümlesindeki `<code>`/kalın ifadeler okunur; ayar, taban model ve sahne/kalite sözcükleri elenir.
+
+### 🖼️ v2.9.0 — Çift önizleme sorunu
+- **Kapak artık tek biçimde iner:** `xxx.preview.png` / `.jpg` / `.webp` / `.gif` / `.mp4` / `.webm`. Daha önce `xxx.preview.png` zaten varken (Civitai Helper vb.) ikinci bir `xxx.jpg` iniyordu; önizleme kontrolü artık `.preview.` adlarını ve videoları da kapsıyor.
+- Önizleme dosya türü uzantıya/Content-Type'a değil, **dosyanın gerçek imzasına** göre belirlenir. Önce gerçek görsel tercih edilir; modelde yalnızca video varsa `.preview.mp4` olarak indirilir.
+- **Kopya Bulucu çift önizlemeleri de temizler:** modelin `xxx.preview.*` dosyası varsa aynı isimli düz `xxx.png/.jpg/...` kopyaları `Kopyalar/Önizleme Kopyaları` klasörüne taşınır (silinmez). Yalnızca düz görseli olan modelde en büyük görsel `xxx.preview.*` adına çevrilir, diğerleri taşınır. Ayrı `.preview.mp4` + `.preview.webp` gibi çiftlere dokunulmaz.
+
 ### 🧠 v2.8.0 — Daha akıllı adlandırma ve açıklama okuma
 - **Temiz isimler:** Civitai başlığındaki emoji, `[Illustrious]` / `| Pony` gibi taban model etiketleri ve gereksiz "LoRA" kelimesi dosya adından ayıklanır (taban model zaten sona ayrıca eklenir).
 - **Sürüm adı dosya adına eklenir** (`Maid Outfit v2.0 - Illustrious`, `... (Lite) - ...`). Aynı modelin farklı sürümleri artık çakışmaz. Ayrı bir anahtarla kapatılabilir. Not: "Civitai Adından Farklı Olan Tümü" modunda eski adlandırmaya sahip dosyalar yeni biçime yeniden adlandırılır.
@@ -121,6 +130,15 @@ This file summarizes every change made since v1.4 in one place.
 ---
 
 ## 🇬🇧 English
+
+### 🩹 v2.9.1 — Trigger extraction regression fixed
+- **Missing triggers on outfit LoRAs:** the "title relation" filter from v2.6.0 dropped outfit parts unrelated to the title (a "Maid Outfit" model kept only `maid headdress`). Relation now only affects **ranking**; no frequently repeated outfit part is dropped (the old behaviour).
+- **Bold/code noise in descriptions:** the "highlighted words" reading from v2.8.0 could treat randomly bolded phrases (`Tag`, `detailed backgrounds`, `soft lighting`, `Illustrious`) as triggers and override the correct sample-image result. Now only `<code>`/bold words inside a sentence about "trigger / activation / keyword" are read; settings, base-model names and scene/quality words are rejected.
+
+### 🖼️ v2.9.0 — Duplicate preview fix
+- **Covers now download in one format only:** `xxx.preview.png` / `.jpg` / `.webp` / `.gif` / `.mp4` / `.webm`. Previously a second `xxx.jpg` was downloaded even when `xxx.preview.png` already existed (Civitai Helper etc.); the existence check now covers `.preview.` names and videos.
+- The preview file type comes from the **file's real signature**, not the extension/Content-Type. A real image is preferred; if the model only has a video it is saved as `.preview.mp4`.
+- **Duplicate Finder also cleans duplicate previews:** if a model has an `xxx.preview.*` file, plain `xxx.png/.jpg/...` copies are moved to `Duplicates/Preview Duplicates` (never deleted). For a model with only plain images, the biggest becomes `xxx.preview.*` and the rest are moved. Separate pairs such as `.preview.mp4` + `.preview.webp` are left alone.
 
 ### 🧠 v2.8.0 — Smarter renaming and description reading
 - **Clean names:** emoji, `[Illustrious]` / `| Pony` base-model tags and stray "LoRA" words are stripped from the Civitai title before it becomes a file name (the base model is appended separately).

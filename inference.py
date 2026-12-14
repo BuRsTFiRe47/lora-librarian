@@ -175,10 +175,14 @@ def surum_eki(surum_adi, model_adi):
 _BLOK_AYIRAC = re.compile(r"(?i)</p>|<br\s*/?>|</li>|</div>|</h[1-6]>|</pre>|</tr>")
 _ETIKET = re.compile(r"<[^>]+>")
 _TRIGGER_CUE = re.compile(
-    r"(?i)(?:trigger|activation|activate|keyword|key\s*word|tag\b|use\s+(?:the\s+)?(?:word|tag|prompt|phrase)|"
-    r"prompt\s+with|add\s+(?:the\s+)?(?:word|tag)|tetikleyici|anahtar\s*kelime|触发|トリガー|プロンプト)"
+    r"(?i)(?:trigger|activation|activate|key\s*word|tetikleyici|anahtar\s*kelime|触发|トリガー)"
 )
-_ONEMLI_ETIKET = re.compile(r"(?is)<(code|kbd|mark|strong|b|em|i|u)\b[^>]*>(.*?)</\1>")
+# highlighted words that are never a trigger (settings, base models, scene/quality advice)
+_TRIGGER_RED = re.compile(
+    r"(?i)\b(?:background|backgrounds|lighting|light|quality|detail|detailed|weight|strength|prompt|negative|sampler|steps?|cfg|"
+    r"clip|resolution|upscale|hires|version|epoch|checkpoint|model|recommended|illustrious|pony|noobai|sdxl|flux|anima|tag|tags)\b"
+)
+_ONEMLI_ETIKET = re.compile(r"(?is)<(code|kbd|mark|strong|b)\b[^>]*>(.*?)</\1>")
 _YASAK_TRIGGER = {
     "trigger", "trigger word", "trigger words", "triggers", "activation", "keyword", "keywords", "note", "notes",
     "important", "tip", "tips", "recommended", "weight", "lora", "prompt", "prompts", "negative", "negative prompt",
@@ -213,7 +217,7 @@ def _gecerli_trigger_parca(p):
         return ""
     if re.search(r"(?i)^(?:https?://|www\.)|\.(?:com|net|org)\b|patreon|ko-?fi|discord", p):
         return ""
-    if re.search(r"<lora:|\bweight\b|\bstrength\b|\bcfg\b|\bsteps?\b", p, re.I):
+    if re.search(r"<lora:", p, re.I) or _TRIGGER_RED.search(p):
         return ""
     return p
 
