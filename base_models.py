@@ -77,3 +77,46 @@ def normalize_base_model(raw_name: str, unknown_label: str = "UnknownBase") -> s
     # models still get their own sensible folder instead of being lost.
     cleaned = raw_name.strip()
     return cleaned if cleaned else unknown_label
+
+
+# ---------------------------------------------------------------------------
+# Base model hints written in the FILE NAME (fallback when Civitai gives none)
+# Dosya adına yazılmış taban model ipuçları (Civitai verisi yoksa yedek)
+# ---------------------------------------------------------------------------
+_FN_TOKENS = [
+    # (token regex on a lowercase token, canonical name, case_sensitive_original?)
+    (re.compile(r"^(?:illust|illustrious|illustriousxl|ilxl)$"), "Illustrious", False),
+    (re.compile(r"^(?:ill|illu|il|ixl)$"), "Illustrious", True),   # short forms only when UPPERCASE (ILL / IL) - 'ill health' is not a base model
+    (re.compile(r"^(?:noob|noobai|noobaixl|nai)$"), "NoobAI", False),
+    (re.compile(r"^(?:pony|ponyxl|pdxl|pony6|ponyv6|ponyv7)$"), "Pony", False),
+    (re.compile(r"^(?:sdxl|sdxl10|sdxl1)$"), "SDXL", False),
+    (re.compile(r"^(?:sd15|sd1\.5|sd1)$"), "SD 1.5", False),
+    (re.compile(r"^flux\d*$"), "Flux", False),
+]
+
+
+def base_from_filename(filename: str) -> str:
+    """Guess the base model from tags people put in file names
+    ('Name_ILL_v2', 'Name [Pony]', 'Name-IL', 'NameIllustrious').
+    Returns '' when there is no clear hint. Used only as a fallback,
+    never to override Civitai's own data."""
+    stem = filename.rsplit(".", 1)[0] if "." in filename else filename
+    # split on separators and on camelCase / digit boundaries
+    parts = re.split(r"[^A-Za-z0-9.]+", stem)
+    tokens = []
+    for p in parts:
+        tokens.extend(re.findall(r"[A-Z]{2,}(?![a-z])|[A-Z][a-z]+|[a-z]+|\d+(?:\.\d+)?", p) or [p])
+        tokens.append(p)
+    found = []
+    for tok in tokens:
+        low = tok.lower()
+        for rx, name, cs in _FN_TOKENS:
+            if rx.match(low) and (not cs or tok.isupper()):
+                if name not in found:
+                    found.append(name)
+    # an explicit family name ('Illustrious' ...) also counts when glued to other words
+    low_stem = stem.lower()
+    for word, name in (("illustrious", "Illustrious"), ("noobai", "NoobAI")):
+        if word in low_stem and name not in found:
+            found.append(name)
+    return found[0] if len(found) == 1 else ""   # ambiguous ('Pony + ILL') -> no guess

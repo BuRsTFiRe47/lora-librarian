@@ -152,6 +152,9 @@ TRANSLATIONS = {
     "log_model": {"tr": "[Model] {file}", "en": "[Model] {file}", "ja": "[モデル] {file}", "zh": "[模型] {file}"},
     "log_hash_reading": {"tr": "   [Hash] Okunuyor...", "en": "   [Hash] Reading...", "ja": "   [ハッシュ] 読み込み中...", "zh": "   [哈希] 正在读取..."},
     "log_api_saved": {"tr": "   [+] Veriler JSON olarak kaydedildi.", "en": "   [+] Data saved as JSON.", "ja": "   [+] データをJSONとして保存しました。", "zh": "   [+] 数据已保存为 JSON。"},
+    "log_base_from_filename": {"tr": "   [🔎] Taban model dosya adından anlaşıldı: {base}", "en": "   [🔎] Base model inferred from the file name: {base}", "ja": "   [🔎] ファイル名からベースモデルを推定: {base}", "zh": "   [🔎] 已从文件名推断基础模型：{base}"},
+    "log_api_retry": {"tr": "   [⏳] Civitai {status} döndürdü (yoğunluk/sınır). {wait} sn sonra yeniden denenecek...", "en": "   [⏳] Civitai returned {status} (busy/rate limit). Retrying in {wait}s...", "ja": "   [⏳] Civitaiが {status} を返しました（混雑/制限）。{wait}秒後に再試行します...", "zh": "   [⏳] Civitai 返回 {status}（繁忙/限流）。{wait} 秒后重试..."},
+    "log_base_unknown_kept": {"tr": "   [↩️] Taban model belirlenemedi; dosya bulunduğu yerde bırakıldı (ana klasöre taşınmadı).", "en": "   [↩️] Base model could not be determined; the file was left where it is (not moved to the root).", "ja": "   [↩️] ベースモデルを特定できませんでした。ファイルは元の場所に残しました（ルートへは移動しません）。", "zh": "   [↩️] 无法确定基础模型；文件保留在原位置（未移动到根目录）。"},
     "log_api_failed": {"tr": "   [!] API bağlantısı kurulamadı.", "en": "   [!] Could not connect to the API.", "ja": "   [!] APIに接続できませんでした。", "zh": "   [!] 无法连接到 API。"},
     "log_api_failed_detail": {
         "tr": "   [!] API isteği başarısız: {status}. (404 ise dosya muhtemelen Civitai'deki kayıttan sonra değiştirilmiş/hash'i farklı; başka bir hata koduysa ağ/civitai.red erişim sorunu olabilir.)",

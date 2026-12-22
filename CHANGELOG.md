@@ -7,6 +7,16 @@ This file summarizes every change made since v1.4 in one place.
 
 ## 🇹🇷 Türkçe
 
+### 🧩 v2.9.3 — Paralel sürümler artık "eski sürüm" sayılmıyor
+- **Asıl hata:** "Eski sürümleri ayıkla" aynı modelin tüm sürümlerini tek bir zincir sayıyordu. Aynı modelin Illustrious (ILL) ve Pony gibi **farklı taban modelli** sürümleri paralel varyanttır, eski/yeni değil; yine de yalnızca en yüksek sürüm numaralısı tutulup diğerleri "Eski Sürümler"e atılıyordu. Artık karşılaştırma **aynı model + aynı taban model** içinde yapılır; taban bilinmiyorsa dosyaya dokunulmaz.
+- **Dosya adından taban çıkarımı:** Civitai/yan dosya taban vermediğinde, dosya adındaki açık etiket kullanılır (`Ad_ILL`, `Ad-IL`, `Ad [Pony]`, `pdxl_Ad`, `NameIllustrious`, `SDXL`...). Yalnızca yedektir, Civitai verisini asla ezmez; belirsizse (`Pony + ILL` birlikte) tahmin yapılmaz; `ill health` gibi sıradan kelimeler sayılmaz (kısa biçimler yalnızca BÜYÜK harfle). Yeniden adlandırmada da taban eki için aynı yedek kullanılır.
+
+### 🧭 v2.9.2 — "Taban bulunamadı" dosyalarının ana klasöre taşınması düzeltildi
+- **Asıl neden:** Modelin yanında yalnızca `activation text`/not içeren bir `.json` (Forge ya da bu uygulama yazmış) varsa, uygulama "bilgi zaten var" sanıp Civitai'ye hiç sormuyordu; taban model boş kalıyor ve dosya **ana klasöre** taşınıyordu. Artık `.json` ve `.civitai.info` birlikte okunur, taban model yoksa API sorulur.
+- **Yanlış sürüm kimliği:** `.civitai.info` içindeki *model* kimliği (`modelId`), `/model-versions/` adresine sürüm kimliği gibi gönderiliyordu; bu, hiç ilgisi olmayan başka bir modelin bilgisini (yanlış taban/isim) getirebiliyordu. Artık gerçek sürüm kimliği (`id`) kullanılır; yoksa hash ile aranır. Yeniden adlandırma modunda da aynı düzeltme yapıldı.
+- **Hız sınırı / geçici hatalar:** Civitai 429/5xx döndürdüğünde bu "veri yok" sayılıyordu. Artık bekleyip (Retry-After'a uyarak) 3 kereye kadar yeniden denenir ve log'da durum kodu görünür.
+- **Taban bilinmiyorsa dosya yerinde kalır:** Taban model belirlenemeyen dosya artık ana klasöre taşınıp düzleştirilmez; olduğu yerde bırakılır ve log'a yazılır.
+
 ### 🩹 v2.9.1 — Trigger çıkarımı gerilemesi düzeltildi
 - **Kıyafet LoRA'larında eksik trigger:** v2.6.0'daki "başlıkla ilişki" filtresi, başlıkla bağı olmayan kıyafet parçalarını atıyordu ("Maid Outfit" başlığında yalnızca `maid headdress` kalıyordu). Artık ilişki yalnızca **sıralamayı** etkiler; sık tekrarlanan hiçbir kıyafet parçası elenmez (eski davranış).
 - **Açıklamadaki kalın/kod yazı gürültüsü:** v2.8.0'daki "vurgulanan kelimeler" okuması, açıklamada rastgele kalın yazılmış ifadeleri (`Tag`, `detailed backgrounds`, `soft lighting`, `Illustrious`) trigger sanıp örnek görsellerden gelen doğru sonucun önüne geçebiliyordu. Artık yalnızca "trigger / activation / keyword" cümlesindeki `<code>`/kalın ifadeler okunur; ayar, taban model ve sahne/kalite sözcükleri elenir.
@@ -130,6 +140,16 @@ This file summarizes every change made since v1.4 in one place.
 ---
 
 ## 🇬🇧 English
+
+### 🧩 v2.9.3 — Parallel versions are no longer treated as "old versions"
+- **Root cause:** "Remove old versions" treated all versions of a model as one chain. An Illustrious (ILL) build and a Pony build of the same model are parallel variants, not old/new, yet only the highest version number was kept and the rest went to "Old Versions". The comparison is now made **within the same model and the same base model**; when the base is unknown the file is left alone.
+- **Base model from the file name:** when Civitai/sidecar files give no base, an explicit tag in the file name is used (`Name_ILL`, `Name-IL`, `Name [Pony]`, `pdxl_Name`, `NameIllustrious`, `SDXL`...). It is only a fallback and never overrides Civitai data; ambiguous names (`Pony + ILL`) give no guess; ordinary words such as `ill health` don't count (short forms need UPPERCASE). Rename mode uses the same fallback for the base suffix.
+
+### 🧭 v2.9.2 — Files with "base not found" no longer moved to the root
+- **Root cause:** when a model only had a `.json` holding `activation text`/notes next to it (written by Forge or by this app), the app assumed "data already present" and never asked Civitai; the base model stayed empty and the file was moved to the **root folder**. `.json` and `.civitai.info` are now read together, and the API is asked whenever the base model is missing.
+- **Wrong version id:** the *model* id (`modelId`) from `.civitai.info` was sent to `/model-versions/` as if it were a version id, which could return an unrelated model's data (wrong base/name). The real version id (`id`) is used now; otherwise lookup is by hash. Same fix in rename mode.
+- **Rate limits / transient errors:** a 429/5xx from Civitai used to be treated as "no data". It now waits (honouring Retry-After), retries up to 3 times and the status code is logged.
+- **Unknown base keeps the file in place:** a model whose base can't be determined is no longer flattened into the root; it is left where it is and logged.
 
 ### 🩹 v2.9.1 — Trigger extraction regression fixed
 - **Missing triggers on outfit LoRAs:** the "title relation" filter from v2.6.0 dropped outfit parts unrelated to the title (a "Maid Outfit" model kept only `maid headdress`). Relation now only affects **ranking**; no frequently repeated outfit part is dropped (the old behaviour).

@@ -26,10 +26,10 @@ import threading
 import requests
 
 from lang import t
-from base_models import normalize_base_model
+from base_models import normalize_base_model, base_from_filename
 import inference
 
-APP_VERSION = "2.9.1"
+APP_VERSION = "2.9.3"
 API_DOMAIN = "civitai.red"
 
 # By default Civitai's API only returns SFW sample images for a model
@@ -896,31 +896,48 @@ class Engine:
             t_tags = []
             api_lazim, model_verisi = True, None
 
-            for info_p in [os.path.join(root, base_adi + ".json"), os.path.join(root, base_adi + ".civitai.info")]:
+            v_id_bilgi = None
+            bilgi_bulundu = False
+            # Read BOTH sidecar files and merge: a .json that only holds
+            # 'activation text' / notes (Forge, or written by this app) must not
+            # hide the baseModel stored in .civitai.info.
+            for info_p in [os.path.join(root, base_adi + ".civitai.info"), os.path.join(root, base_adi + ".json")]:
                 if os.path.exists(info_p):
                     try:
                         with open(info_p, "r", encoding="utf-8") as f:
                             j = json.load(f)
-                            m_id = j.get("modelId") or j.get("id")
-                            t_taban_raw = j.get("baseModel")
-                            t_yaratici = j.get("creator", {}).get("username", unknown_creator)
-                            t_tags = j.get("tags", [])
-                            if mod in ["checkpoint", "lora"] and config["y_mod"] == "off" and resim_var and (not config.get("kategori") or t_tags):
-                                api_lazim = False
+                        if not isinstance(j, dict):
+                            continue
+                        bilgi_bulundu = True
+                        m_id = m_id or j.get("modelId")
+                        v_id_bilgi = v_id_bilgi or self._surum_id(j)
+                        t_taban_raw = t_taban_raw or j.get("baseModel")
+                        yar = (j.get("creator") or {}).get("username")
+                        if yar and t_yaratici == unknown_creator:
+                            t_yaratici = yar
+                        t_tags = t_tags or j.get("tags", [])
                     except Exception:
                         pass
-                    break
+
+            # Skip the API only when everything this run needs is already known.
+            # (The base model was NOT part of this check before: a sidecar
+            # without baseModel left the model with an unknown base.)
+            if mod in ["checkpoint", "lora"] and bilgi_bulundu and config["y_mod"] == "off" and resim_var \
+                    and (not config.get("kategori") or t_tags) and (not config.get("taban") or t_taban_raw):
+                api_lazim = False
 
             if mod == "temizle":
                 api_lazim = True
 
             if api_lazim:
-                if m_id:
-                    url = f"https://{API_DOMAIN}/api/v1/model-versions/{m_id}"
+                if v_id_bilgi:
+                    url = f"https://{API_DOMAIN}/api/v1/model-versions/{v_id_bilgi}"
                 else:
                     url = f"https://{API_DOMAIN}/api/v1/model-versions/by-hash/{self.get_hash(dosya_yolu)}"
                 try:
-                    cevap = self.session.get(url, headers=headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
+                    cevap = self._api_get(url, headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
+                    if cevap.status_code != 200:
+                        self.log_yaz(t("log_api_failed_detail", self.lang, status=cevap.status_code))
                     if cevap.status_code == 200:
                         model_verisi = cevap.json()
                         m_id = model_verisi.get("modelId")
@@ -931,7 +948,7 @@ class Engine:
 
                         if mod in ["checkpoint", "lora"] and m_id and (yaratici_lazim or kategori_lazim):
                             try:
-                                model_ana_veri = self.session.get(f"https://{API_DOMAIN}/api/v1/models/{m_id}", headers=headers, params=CIVITAI_CONTENT_PARAMS, timeout=5)
+                                model_ana_veri = self._api_get(f"https://{API_DOMAIN}/api/v1/models/{m_id}", headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
                                 if model_ana_veri.status_code == 200:
                                     ana_json = model_ana_veri.json()
                                     if yaratici_lazim:
@@ -957,6 +974,13 @@ class Engine:
                     self.log_yaz(t("log_api_failed", self.lang))
 
             t_taban = self.dosya_temizle_adi(normalize_base_model(t_taban_raw, unknown_base))
+            if t_taban == unknown_base:
+                # Civitai/sidecar gave nothing: trust a clear tag in the file name
+                # (e.g. 'Name_ILL.safetensors' -> Illustrious) instead of giving up.
+                ipucu = base_from_filename(file)
+                if ipucu:
+                    t_taban = self.dosya_temizle_adi(ipucu)
+                    self.log_yaz(t("log_base_from_filename", self.lang, base=t_taban))
             t_yaratici = self.dosya_temizle_adi(t_yaratici)
 
             t_kategori = ""
@@ -984,17 +1008,21 @@ class Engine:
                     self.log_yaz(t("log_extracting_rating", self.lang, rating=rating))
                     self.dosyalari_tasi(file, root, os.path.join(hedef, t("folder_low_rated", self.lang)), config["cakisma"], mod)
                     continue
-                if config["eski"] and m_id:
-                    if m_id in model_gecmisi:
-                        kayitli = model_gecmisi[m_id]
+                if config["eski"] and m_id and t_taban != unknown_base:
+                    # Versions of one model are only "older/newer" within the SAME
+                    # base model: an Illustrious build and a Pony build of the same
+                    # model are parallel variants, not an old and a new version.
+                    surum_anahtari = (m_id, t_taban)
+                    if surum_anahtari in model_gecmisi:
+                        kayitli = model_gecmisi[surum_anahtari]
                         if v_id > kayitli["v_id"]:
                             self.dosyalari_tasi(kayitli["file"], kayitli["root"], os.path.join(hedef, t("folder_old_versions", self.lang)), config["cakisma"], mod)
-                            model_gecmisi[m_id] = {"file": file, "v_id": v_id, "root": root}
+                            model_gecmisi[surum_anahtari] = {"file": file, "v_id": v_id, "root": root}
                         elif v_id < kayitli["v_id"]:
                             self.dosyalari_tasi(file, root, os.path.join(hedef, t("folder_old_versions", self.lang)), config["cakisma"], mod)
                             continue
                     else:
-                        model_gecmisi[m_id] = {"file": file, "v_id": v_id, "root": root}
+                        model_gecmisi[surum_anahtari] = {"file": file, "v_id": v_id, "root": root}
 
             elif mod in ["checkpoint", "lora"]:
                 if config["resim"] and not resim_var and model_verisi and model_verisi.get("images"):
@@ -1022,6 +1050,17 @@ class Engine:
                             continue
                     if not indirildi:
                         self.log_yaz(t("log_cover_blocked", self.lang))
+
+                if config["taban"] and t_taban == unknown_base:
+                    # Never flatten a model into the root just because its base
+                    # could not be determined - leave it where it is.
+                    self.log_yaz(t("log_base_unknown_kept", self.lang))
+                    ilerleme_orani = (index + 1) / toplam_model if toplam_model > 0 else 1
+                    self.progress_bar.set(ilerleme_orani)
+                    self.lbl_yuzde.configure(text=f"%{int(ilerleme_orani * 100)}")
+                    if api_lazim:
+                        self.durdurma.wait(0.5)
+                    continue
 
                 yol_parcalari = [kaynak]
                 if config["taban"] and t_taban != unknown_base:
@@ -1651,6 +1690,44 @@ class Engine:
                 return a
         return ""
 
+    def _api_get(self, url, headers, params=None, timeout=10, deneme=3):
+        """GET with retries: 429 / 5xx / timeouts are retried with backoff
+        (Retry-After honoured) instead of being silently treated as 'model
+        has no data'. Returns the last response; raises only if every try
+        failed with an exception."""
+        son = None
+        for i in range(deneme):
+            if self.durdurma.is_set():
+                break
+            try:
+                r = self.session.get(url, headers=headers, params=params, timeout=timeout)
+            except Exception as e:
+                son = e
+                self.durdurma.wait(1.5 * (i + 1))
+                continue
+            kod = getattr(r, "status_code", 0)
+            if kod in (429, 500, 502, 503, 504) and i < deneme - 1:
+                ra = str((getattr(r, "headers", None) or {}).get("Retry-After", ""))
+                bekle = float(ra) if ra.replace(".", "", 1).isdigit() else 3.0 * (i + 1)
+                bekle = min(bekle, 30.0)
+                self.log_yaz(t("log_api_retry", self.lang, status=kod, wait=int(bekle)))
+                self.durdurma.wait(bekle)
+                son = r
+                continue
+            return r
+        if isinstance(son, Exception):
+            raise son
+        return son
+
+    @staticmethod
+    def _surum_id(j):
+        """Version id from a saved info file. In .civitai.info / our .json the
+        MODEL id is 'modelId' and the VERSION id is 'id'; /model-versions/{id}
+        needs the version id. Without 'modelId' the 'id' is ambiguous -> None."""
+        if isinstance(j, dict) and j.get("modelId") and j.get("id"):
+            return j.get("id")
+        return None
+
     def _model_ust_veri(self, m_id, headers):
         """Model-level data (description, tags, name), cached per run so
         several versions of one model cost a single request."""
@@ -1660,7 +1737,7 @@ class Engine:
         if m_id in cache:
             return cache[m_id]
         try:
-            r = self.session.get(f"https://{API_DOMAIN}/api/v1/models/{m_id}", headers=headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
+            r = self._api_get(f"https://{API_DOMAIN}/api/v1/models/{m_id}", headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
             if r.status_code == 200:
                 v = r.json()
                 cache[m_id] = {"description": v.get("description") or "", "tags": v.get("tags") or [], "name": v.get("name") or ""}
@@ -1741,13 +1818,15 @@ class Engine:
             m_id, model_verisi, model_adi, trained_words, images, tags, taban_raw = None, None, None, [], [], [], None
             surum_adi, surum_aciklama, model_tipi = "", "", ""
             yerel_meta = None
+            v_id_bilgi = None
 
             info_p = os.path.join(root, base_adi + ".civitai.info")
             if os.path.exists(info_p):
                 try:
                     with open(info_p, "r", encoding="utf-8") as f:
                         j = json.load(f)
-                        m_id = j.get("modelId") or j.get("id")
+                        m_id = j.get("modelId")
+                        v_id_bilgi = self._surum_id(j)
                         model_adi = (j.get("model") or {}).get("name")
                         model_tipi = (j.get("model") or {}).get("type") or ""
                         surum_adi = j.get("name") or ""
@@ -1761,11 +1840,11 @@ class Engine:
 
             if not model_adi or (config["trigger"] and not trained_words and not images):
                 try:
-                    if m_id:
-                        url = f"https://{API_DOMAIN}/api/v1/model-versions/{m_id}"
+                    if v_id_bilgi:
+                        url = f"https://{API_DOMAIN}/api/v1/model-versions/{v_id_bilgi}"
                     else:
                         url = f"https://{API_DOMAIN}/api/v1/model-versions/by-hash/{self.get_hash(dosya_yolu)}"
-                    cevap = self.session.get(url, headers=headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
+                    cevap = self._api_get(url, headers, params=CIVITAI_CONTENT_PARAMS, timeout=10)
                     if cevap.status_code == 200:
                         model_verisi = cevap.json()
                         m_id = model_verisi.get("modelId")
@@ -1796,7 +1875,7 @@ class Engine:
             else:
                 temiz_ad = inference.temiz_model_adi(model_adi)
                 ek = inference.surum_eki(surum_adi, temiz_ad) if config.get("versiyon") else ""
-                taban_temiz = normalize_base_model(taban_raw, "") if taban_raw else ""
+                taban_temiz = normalize_base_model(taban_raw, "") if taban_raw else (base_from_filename(file) or "")
                 yeni_base = self.dosya_temizle_adi(f"{temiz_ad}{ek} - {taban_temiz}" if taban_temiz else f"{temiz_ad}{ek}")
                 yeniden_ad_gerekli = (config["mode"] == "all" and yeni_base != base_adi) or \
                                      (config["mode"] == "meaningless" and is_meaningless_name(base_adi))
