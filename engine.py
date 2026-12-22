@@ -29,7 +29,7 @@ from lang import t
 from base_models import normalize_base_model, base_from_filename
 import inference
 
-APP_VERSION = "2.9.3"
+APP_VERSION = "2.10.0"
 API_DOMAIN = "civitai.red"
 
 # By default Civitai's API only returns SFW sample images for a model
@@ -43,6 +43,23 @@ ONIZLEME_RESIM_UZ = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")
 ONIZLEME_VIDEO_UZ = (".mp4", ".webm")
 ONIZLEME_UZ = ONIZLEME_RESIM_UZ + ONIZLEME_VIDEO_UZ
 MODEL_UZ = (".safetensors", ".ckpt", ".pt")
+
+
+def _model_dosyalari(adlar, base_adi, model_adi):
+    """Files in one folder that belong to the model with stem `base_adi`
+    (the model and its sidecars/previews). A sibling model such as
+    'X.v2.safetensors' next to 'X.safetensors', and that sibling's own
+    sidecars, do NOT belong to 'X'."""
+    diger = []
+    for f in adlar:
+        kok, uz = os.path.splitext(f)
+        if uz.lower() in MODEL_UZ and kok != base_adi and kok.startswith(base_adi + "."):
+            diger.append(kok)
+    return [
+        f for f in adlar
+        if (f == model_adi or f.startswith(base_adi + "."))
+        and not any(f.startswith(d + ".") for d in diger)
+    ]
 CIVITAI_CONTENT_PARAMS = {"nsfw": "true", "browsingLevel": 31}
 
 # Native display names shown on the language switcher - shown in each
@@ -128,7 +145,7 @@ _NOISE_TOKENS = {
     "xl", "sdxl", "sd", "flux", "krea", "anima", "chroma", "lora", "lycoris", "lokr",
     "loha", "dora", "model", "final", "last", "test", "new", "trained", "train",
     "epoch", "step", "steps", "fp16", "fp32", "bf16", "safetensors", "ckpt", "vs",
-    "th", "pt", "part", "ver", "version", "ta", "best", "fix", "fixed", "hires", "lowres",
+    "th", "pt", "part", "zimage", "qwen", "wan", "hidream", "ltx", "ltxv", "fibo", "ver", "version", "ta", "best", "fix", "fixed", "hires", "lowres",
 }
 _VOWELS = set("aeiouyAEIOUYıİöÖüÜâêîôûàáèéìíòóùúäëï")
 
@@ -738,40 +755,47 @@ class Engine:
                 return
 
         base_adi = os.path.splitext(dosya_adi)[0]
-        aranan = base_adi + "."
         basarili_tasima = False
 
-        for f in os.listdir(kaynak_klasor):
-            if f.startswith(aranan) or f == dosya_adi:
-                eski = os.path.join(kaynak_klasor, f)
-                yeni = os.path.join(hedef_tam_yol, f)
+        # "skip": if the model itself is already there, leave the whole set
+        # together instead of moving only its companion files.
+        if cakisma_kodu == "skip":
+            hedef_model = os.path.join(hedef_tam_yol, dosya_adi)
+            kaynak_model = os.path.join(kaynak_klasor, dosya_adi)
+            if os.path.exists(hedef_model) and os.path.abspath(hedef_model) != os.path.abspath(kaynak_model):
+                self.log_yaz(t("log_skipped_exists", self.lang, file=dosya_adi))
+                return
 
-                if os.path.abspath(eski) == os.path.abspath(yeni):
+        for f in _model_dosyalari(os.listdir(kaynak_klasor), base_adi, dosya_adi):
+            eski = os.path.join(kaynak_klasor, f)
+            yeni = os.path.join(hedef_tam_yol, f)
+
+            if os.path.abspath(eski) == os.path.abspath(yeni):
+                continue
+
+            if os.path.exists(yeni):
+                if cakisma_kodu == "skip":
+                    self.log_yaz(t("log_skipped_exists", self.lang, file=f))
                     continue
-
-                if os.path.exists(yeni):
-                    if cakisma_kodu == "skip":
-                        self.log_yaz(t("log_skipped_exists", self.lang, file=f))
-                        continue
-                    elif cakisma_kodu == "rename":
-                        isim, uzanti = os.path.splitext(f)
-                        sayac = 1
-                        while os.path.exists(yeni):
-                            yeni = os.path.join(hedef_tam_yol, f"{isim}_{sayac}{uzanti}")
-                            sayac += 1
-                        self.log_yaz(t("log_renamed", self.lang, file=os.path.basename(yeni)))
-                    elif cakisma_kodu == "overwrite":
-                        try:
-                            os.remove(yeni)
-                        except Exception:
-                            pass
-                try:
-                    shutil.move(eski, yeni)
-                    basarili_tasima = True
-                    if cakisma_kodu != "rename" or not os.path.exists(yeni):
-                        self.log_yaz(t("log_moved", self.lang, folder=os.path.basename(hedef_tam_yol)))
-                except Exception:
-                    self.log_yaz(t("log_move_failed", self.lang))
+                elif cakisma_kodu == "rename":
+                    isim, uzanti = os.path.splitext(f)
+                    sayac = 1
+                    while os.path.exists(yeni):
+                        yeni = os.path.join(hedef_tam_yol, f"{isim}_{sayac}{uzanti}")
+                        sayac += 1
+                    self.log_yaz(t("log_renamed", self.lang, file=os.path.basename(yeni)))
+                elif cakisma_kodu == "overwrite":
+                    try:
+                        os.remove(yeni)
+                    except Exception:
+                        pass
+            try:
+                shutil.move(eski, yeni)
+                basarili_tasima = True
+                if cakisma_kodu != "rename" or not os.path.exists(yeni):
+                    self.log_yaz(t("log_moved", self.lang, folder=os.path.basename(hedef_tam_yol)))
+            except Exception:
+                self.log_yaz(t("log_move_failed", self.lang))
 
         if basarili_tasima:
             if islem_tipi in ["checkpoint", "lora"]:
@@ -869,7 +893,7 @@ class Engine:
         islem_listesi = []
         for root, dirs, files in os.walk(kaynak):
             for file in files:
-                if file.endswith((".safetensors", ".ckpt")):
+                if file.lower().endswith((".safetensors", ".ckpt")):
                     islem_listesi.append((root, file))
         islem_listesi = _yeniden_eskiye_sirala(islem_listesi)
 
@@ -1109,12 +1133,9 @@ class Engine:
         """Rename the model file itself and every companion file that
         shares its basename (.civitai.info, .json, preview images, .txt
         etc. - whatever Civitai Helper / A1111 created next to it)."""
-        aranan = eski_base + "."
         yeniden_adlandirilan = []
 
-        for f in list(os.listdir(root)):
-            if not (f.startswith(aranan) or f == eski_base):
-                continue
+        for f in _model_dosyalari(os.listdir(root), eski_base, eski_base):
             ek = f[len(eski_base):]  # e.g. ".safetensors", ".civitai.info", ".preview.png"
             eski_yol = os.path.join(root, f)
             yeni_dosya_adi = yeni_base + ek
@@ -1798,7 +1819,7 @@ class Engine:
         islem_listesi = []
         for root, dirs, files in os.walk(kaynak):
             for file in files:
-                if file.endswith((".safetensors", ".ckpt", ".pt")):
+                if file.lower().endswith(MODEL_UZ):
                     islem_listesi.append((root, file))
         islem_listesi = _yeniden_eskiye_sirala(islem_listesi)
 
@@ -2087,7 +2108,7 @@ class Engine:
         dosya_listesi = []
         for root, dirs, files in os.walk(kaynak):
             for file in files:
-                if file.endswith((".safetensors", ".ckpt", ".pt")):
+                if file.lower().endswith(MODEL_UZ):
                     dosya_listesi.append((root, file))
 
         toplam = len(dosya_listesi)

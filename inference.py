@@ -104,7 +104,8 @@ def yerel_trigger_adaylari(meta, en_cok=3):
 # ---------------------------------------------------------------------------
 _EMOJI = re.compile("[\U0001F000-\U0001FFFF←-⇿⌀-⏿☀-➿⬀-⯿️‍]")
 _BASE_KELIME = (
-    r"(?:illustrious(?:\s*xl)?|illustriousxl|il(?:xl)?|noob\s*ai(?:\s*xl)?|noobai(?:xl)?|pony(?:\s*(?:diffusion|xl|v?6))?|"
+    r"(?:illustrious(?:\s*xl)?|illustriousxl|il(?:xl)?|noob\s*ai(?:\s*xl)?|noobai(?:xl)?|pony(?:\s*(?:diffusion|xl|v?[67]))?|"
+    r"krea(?:\s*\d)?|ltx\s*v?(?:\s*\d(?:\.\d)?)?|fibo(?:\s*2(?:\.0)?)?|hidream|moss\s*image|"
     r"pdxl|sdxl|sd\s*xl|sd\s*1\.?5|sd\s*2\.?1|sd3\.?5?|xl|flux(?:\.?\s*\d)?(?:\s*(?:dev|schnell|klein|krea))?|"
     r"z[\s\-]*image(?:\s*turbo)?|anima|chroma|qwen(?:\s*image)?|wan\s*\d*(?:\.\d+)?|hunyuan|lumina|auraflow|pixart)"
 )

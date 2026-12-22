@@ -7,6 +7,12 @@ This file summarizes every change made since v1.4 in one place.
 
 ## 🇹🇷 Türkçe
 
+### 🆕 v2.10.0 — Yeni taban modeller ve dosya taşıma düzeltmesi
+- **Önemli hata:** `X.safetensors` taşınırken/yeniden adlandırılırken aynı klasördeki `X.v2.safetensors` ve onun önizleme/bilgi dosyaları da birlikte sürükleniyordu. Artık her model yalnızca kendi dosyalarını alır.
+- **Çakışmada "atla":** hedefte model zaten varsa yan dosyalar da yerinde kalır; set bölünmez.
+- **Yeni/ayrılan taban klasörleri:** Fibo, Ideogram, Ming Image, Hunyuan3D, Hunyuan 1, Wan Image, HappyWan, Pony V7, Qwen Image 2 / 2.1 / 3. `LTXV*` adları artık `LTX Video` altında toplanır. Sonraki taramada bu modellere ait dosyalar yeni klasörlerine taşınabilir.
+- Büyük harfli uzantılar (`.SAFETENSORS`) artık taranır.
+
 ### 🧩 v2.9.3 — Paralel sürümler artık "eski sürüm" sayılmıyor
 - **Asıl hata:** "Eski sürümleri ayıkla" aynı modelin tüm sürümlerini tek bir zincir sayıyordu. Aynı modelin Illustrious (ILL) ve Pony gibi **farklı taban modelli** sürümleri paralel varyanttır, eski/yeni değil; yine de yalnızca en yüksek sürüm numaralısı tutulup diğerleri "Eski Sürümler"e atılıyordu. Artık karşılaştırma **aynı model + aynı taban model** içinde yapılır; taban bilinmiyorsa dosyaya dokunulmaz.
 - **Dosya adından taban çıkarımı:** Civitai/yan dosya taban vermediğinde, dosya adındaki açık etiket kullanılır (`Ad_ILL`, `Ad-IL`, `Ad [Pony]`, `pdxl_Ad`, `NameIllustrious`, `SDXL`...). Yalnızca yedektir, Civitai verisini asla ezmez; belirsizse (`Pony + ILL` birlikte) tahmin yapılmaz; `ill health` gibi sıradan kelimeler sayılmaz (kısa biçimler yalnızca BÜYÜK harfle). Yeniden adlandırmada da taban eki için aynı yedek kullanılır.
@@ -140,6 +146,12 @@ This file summarizes every change made since v1.4 in one place.
 ---
 
 ## 🇬🇧 English
+
+### 🆕 v2.10.0 — New base models and a file-moving fix
+- **Important bug:** moving/renaming `X.safetensors` also dragged along `X.v2.safetensors` in the same folder, with its previews and sidecars. Each model now takes only its own files.
+- **"Skip" on conflict:** if the model already exists at the destination, its companion files stay too, so the set is not split.
+- **New/split base folders:** Fibo, Ideogram, Ming Image, Hunyuan3D, Hunyuan 1, Wan Image, HappyWan, Pony V7, Qwen Image 2 / 2.1 / 3. `LTXV*` names are now grouped under `LTX Video`. The next scan may move those files to their new folders.
+- Uppercase extensions (`.SAFETENSORS`) are now scanned.
 
 ### 🧩 v2.9.3 — Parallel versions are no longer treated as "old versions"
 - **Root cause:** "Remove old versions" treated all versions of a model as one chain. An Illustrious (ILL) build and a Pony build of the same model are parallel variants, not old/new, yet only the highest version number was kept and the rest went to "Old Versions". The comparison is now made **within the same model and the same base model**; when the base is unknown the file is left alone.

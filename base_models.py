@@ -20,6 +20,19 @@ import re
 # Sıra önemlidir: daha spesifik kalıplar daha genel olanlardan önce gelmeli.
 _RULES = [
     (r"flux.*krea|krea.*flux", "Flux Krea"),
+    # Separate ecosystems on Civitai: their LoRAs don't load into each other.
+    (r"pony\s*v\s*7", "Pony V7"),
+    (r"qwen\s*2\.1", "Qwen Image 2.1"),
+    (r"qwen\s*2\b", "Qwen Image 2"),
+    (r"qwen\s*3\b", "Qwen Image 3"),
+    (r"wan\s*image", "Wan Image"),
+    (r"happy\s*wan", "HappyWan"),
+    (r"hunyuan\s*3d", "Hunyuan3D"),
+    (r"hunyuan\s*1\b", "Hunyuan 1"),
+    (r"fibo", "Fibo"),
+    (r"ideogram", "Ideogram"),
+    (r"ming\s*image", "Ming Image"),
+    (r"\bsvd\b", "SVD"),
     # Flux generations are NOT cross-compatible, so they get separate folders.
     (r"flux[\s._\-]*3", "Flux 3"),
     (r"flux[\s._\-]*2", "Flux 2"),
@@ -39,7 +52,7 @@ _RULES = [
     (r"hunyuan", "Hunyuan Video"),
     (r"mochi", "Mochi"),
     (r"cogvideo", "CogVideoX"),
-    (r"\bltx\b", "LTX Video"),
+    (r"\bltx(?:v\d*)?\b", "LTX Video"),
     (r"cascade", "Stable Cascade"),
     (r"pony", "Pony"),
     (r"illustrious", "Illustrious"),
